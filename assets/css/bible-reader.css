@@ -34,3 +34,12 @@ html.bible-reader-open{overflow:hidden}
 .bible-reader-tooltip .br-verse.br-verse-cross{grid-template-columns:2.7rem 1fr}
 .bible-reader-tooltip .br-range-gap{margin:.35rem 0;font-size:.6rem}
 @media(max-width:700px){.br-verse.br-verse-cross{grid-template-columns:3rem 1fr}}
+
+@media (max-width: 700px) {
+  body[data-book="luke"] .bible-reader-tab {
+    left: max(1rem, env(safe-area-inset-left));
+    right: auto;
+    bottom: calc(1.1rem + env(safe-area-inset-bottom));
+    z-index: 1399;
+  }
+}

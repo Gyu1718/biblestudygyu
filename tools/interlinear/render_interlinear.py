@@ -9,6 +9,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from collections.abc import Iterable
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -68,9 +69,9 @@ def language_tools(data: dict, source_root: Path):
     }
 
 
-def chapter_links(chapter: int, count: int, file_prefix: str = "ch") -> str:
+def chapter_links(chapter: int, numbers: Iterable[int], file_prefix: str = "ch") -> str:
     links = []
-    for number in range(1, count + 1):
+    for number in numbers:
         current = ' aria-current="page"' if number == chapter else ""
         links.append(f'<a href="{file_prefix}{number:02d}.html"{current}>{number}</a>')
     return "".join(links)
@@ -196,10 +197,19 @@ def render(
     gloss = load_json(gloss_path)
     korean_verses = load_json(korean_path)
     chapter = int(data["chapter"])
-    chapter_count = chapter_count or int(data.get("chapter_count") or chapter)
+    count = chapter_count or data.get("chapter_count")
+    if count:
+        chapter_numbers = range(1, int(count) + 1)
+    else:
+        published = {int(path.stem[2:]) for path in output.parent.glob("ch[0-9][0-9].html")}
+        chapter_numbers = sorted(published | {chapter})
 
     assets = rel(output, repo_root, "assets")
     shelf = rel(output, repo_root, f"{testament}/{slug}/index.html")
+    study = f"{testament}/{slug}/ch{chapter:02d}.html"
+    study_link = ""
+    if (repo_root / study).is_file():
+        study_link = f'<a href="{rel(output, repo_root, study)}">{chapter}장 심층연구</a>'
     reader = rel(output, repo_root, "bible/original.html")
     home = rel(output, repo_root, "index.html")
     original = html.escape(original_title(data))
@@ -227,17 +237,18 @@ def render(
 <link rel="stylesheet" href="{assets}/css/interlinear.css">
 </head>
 <body class="interlinear-page" data-book="{html.escape(slug)}" data-chapter="{chapter}" data-kind="parsing" data-root="{rel(output, repo_root, '.')}" data-script="{tools["script"]}">
+<a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
 <div class="il-frame">
 <nav class="il-toc" aria-label="목차">
-  <div class="il-site-nav"><a href="{shelf}">← {html.escape(title)} 서가</a><a href="{reader}?book={html.escape(str(data["book"]).upper())}&amp;chapter={chapter}">성경읽기</a><a href="{home}">서고 홈</a></div>
+  <div class="il-site-nav"><a href="{shelf}">← {html.escape(title)} 서가</a>{study_link}<a href="{reader}?book={html.escape(str(data["book"]).upper())}&amp;chapter={chapter}">성경읽기</a><a href="{home}">서고 홈</a></div>
   <div class="il-brand">{html.escape(title)} {chapter}장 인터라이너</div>
   <div class="il-brand-sub">INTERLINEAR · FULL PARSING</div>
   <div class="il-toc-h">장 이동</div>
-  <div class="il-chapter-jump">{chapter_links(chapter, chapter_count)}</div>
+  <div class="il-chapter-jump">{chapter_links(chapter, chapter_numbers)}</div>
   <div class="il-toc-h">이 장의 절</div>
   {verse_nav}
 </nav>
-<main class="il-main">
+<main class="il-main" id="main-content" tabindex="-1">
 <header class="il-hero" id="top"><div class="il-original-title" dir="{tools["direction"]}">{original}</div><h1>{html.escape(title)} {chapter}장 인터라이너</h1><div class="il-sub">절마다 원어 인터라이너 띠와 전 단어 분석표를 함께 제공합니다. 음역·한글 음역·표제어·형태론·Strong 번호를 한 화면에서 확인할 수 있습니다.</div><div class="il-meta">{tools["language_name"]} 원문 · 축자 대역 · 전 단어 파싱{text_note}</div></header>
 <div class="il-legend"><p><b>읽는 법.</b> 각 절은 세 층으로 구성됩니다. ① <b>인터라이너 띠</b> — 원어 아래에 학술 음역, 뜻, 문법, 한글 음역을 표시합니다. ② <b>단어 분석표</b> — 모든 낱말의 형태론, 표제어, Strong 번호와 문장 기능을 정리합니다. ③ <b>절 해설</b> — 검수된 주석이 있을 때만 표시합니다. 표는 좁은 화면에서 좌우로 밀어 볼 수 있습니다.</p></div>
 {sections}
